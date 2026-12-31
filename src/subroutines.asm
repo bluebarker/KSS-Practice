@@ -39,6 +39,77 @@ display_triple_digit_integer:
     .break:
         RTL
 
+; Calculate HUD tiles for RNG1 and RNG2 as triple digit numbers
+calculate_rng_tiles:
+    ; Check if RNG changed
+    LDA !RNG
+    CMP !rng_previous
+    BEQ .end
+    STA !rng_previous
+    SEP #$30
+
+    ; RNG 1
+    LDY #$FF
+    SEC
+
+    ; hundreds digit
+    - INY
+    SBC #$64
+    BCS -
+    ADC #$64
+    PHA         ; temporarily store calculated number in stack for calculating the rest
+    TYA
+    ADC #$B5
+    STA !rng_tiles
+    PLA         ; pull the number back to calculate tens and ones digit
+    LDY #$FF
+    SEC 
+
+    ; tens digit and ones digit
+    - INY
+    SBC #$0A 
+    BCS -
+    ADC #$C0
+    STA !rng_tiles+2
+    TYA
+    ADC #$B5
+    STA !rng_tiles+1
+
+    ; RNG 2
+    XBA
+    LDY #$FF
+    SEC
+
+    ; hundreds digit
+    - INY
+    SBC #$64
+    BCS -
+    ADC #$64
+    PHA         ; temporarily store calculated number in stack for calculating the rest
+    TYA
+    ADC #$B5
+    STA !rng_tiles+4
+    PLA         ; pull the number back to calculate tens and ones digit
+    LDY #$FF
+    SEC 
+
+    ; tens digit and ones digit
+    - INY
+    SBC #$0A 
+    BCS -
+    ADC #$C0
+    STA !rng_tiles+6
+    TYA
+    ADC #$B5
+    STA !rng_tiles+5
+
+    ; Set tile in between both numbers as blank 
+    LDA #$FF
+    STA !rng_tiles+3
+    REP #$30
+
+    .end:
+        RTS
 
 ; game reset long jump in bank $00
 check_reset:

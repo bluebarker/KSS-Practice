@@ -24,6 +24,9 @@ save_state:
     REP #$20
     TSC                     ; Transfer stack pointer
     STA !temp_stack_pointer_location
+    PHB
+    LDA !sa1_stack_pointer
+    STA !sa1_stack_pointer_state
 
     .mvn_instructions:
         REP #$20
@@ -66,8 +69,7 @@ save_state:
         LDA #$1FFF
         MVN $40,$40 
 
-        LDA #$0000          ; Reset
-        MVN $00,$00
+        PLB             ; Reset data bank
 
         .dma_instructions:
         SEP #$20
@@ -110,6 +112,7 @@ restore_state:
     REP #$20
     LDA !temp_stack_pointer_location                 ; Restore stack pointer
     TCS
+    STA !sa1_stack_pointer_restore      ; Set restore flag (SA-1 restores stack pointer in wait loop)
 
     .restore_music
         SEP #$20
@@ -132,7 +135,6 @@ restore_state:
         LDA !is_shooting    ; if in nova shmup, ignore this completely
         BNE .merge
 
-        ; BUG : Reloading a different helper in Fatty Whale boss fight locks the game
         LDA !helper_ability_from_savestate
         BEQ .merge
         CMP #$FF    ; if there wasn't a helper in the last state don't do anything
@@ -142,6 +144,7 @@ restore_state:
         BEQ .merge
 
         REP #$30
+        AND #$00FF  ; if upper byte of A isn't cleared, game locks in Fatty Whale fight (maybe)
         LDX #$0004
         LDY #$0004
         JSL !assign_helper_data
@@ -198,8 +201,11 @@ restore_state:
         LDA #$2FFF
         MVN $7F,$40
 
-        LDA #$0000          ; Reset
-        MVN $00,$00
+        SEP #$20            ; Reset data bank
+        LDA #$00
+        PHA
+        PLB
+        REP #$20
 
         LDA #$FFFF
         STA $3000           ; Set first two bytes in SA-1 to $FFFF so pause menu doesn't glitch out (don't ask why)

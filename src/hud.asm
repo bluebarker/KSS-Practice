@@ -7,38 +7,20 @@
 ; $7E16F7 HUD tile rotation
 
 ; -- Display RNG
-; Jump to code for replacing Lives count in the HUD with RNG number
+; Replace Lives count in the HUD with RNG number (calculated at end of frame)
 ORG $01F8A8
-    ; Check if RNG changed this frame, and if so run the HUD code
-    LDA $3743
-    CMP $00B7
-    BEQ +
-    STA $00B7
 
-    ; Set tile in between both numbers as blank 
-    LDA #$FFFF
-    STA $7E0000,X
-
-    ; Adjust X so the correct HUD tiles are set
-    TXA 
-    SEC
-    SBC #$0003
-    TAX
-
-    LDA $3743   ;RNG 1
-    AND #$00FF      ; only consider the first two bits
-    JSL display_triple_digit_integer
-
-    ; Adjust X so the correct HUD tiles are set
-    TXA 
-    CLC
-    ADC #$0004
-    TAX
-
-    LDA $3744   ;RNG 2
-    AND #$00FF      ; only consider the first two bits
-    JSL display_triple_digit_integer
-    + RTS
+    LDA !rng_tiles
+    STA $7E0000-3,X
+    LDA !rng_tiles+2
+    STA $7E0000-1,X
+    LDA !rng_tiles+4
+    STA $7E0000+1,X
+    LDA !rng_tiles+5
+    STA $7E0000+2,X
+    
+    INC $00AF
+    RTS
 
 ; -- Display Timer
 ; Built in routine for displaying a double digit number for Gourmet Race timer

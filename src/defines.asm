@@ -24,6 +24,7 @@
 !current_sfx_long           = $0033CB
 !volume                     = $33CC
 !stereo_mono                = $33CD
+!stereo_mono_savedata       = $7F01
 
 ; menus and various selectable items
 !selected_file              = $6D56
@@ -174,7 +175,15 @@
 !autoboot_corkboard         = $40FFCE
 !toggle_screen_flash        = $40FFD0
 !sa1_adjustment             = $40FFD2
+!custom_menu_main_cursor    = $40FFD4
+!sa1_adjustment_menu        = $40FFD6
+!audio_setting              = $40FFD8
 !custom_menu_level_table    = $66       ; called as $3766 in menu code
+!sa1_stack_pointer          = $40FFAA
+!sa1_stack_pointer_state    = $40FFAC
+!sa1_stack_pointer_restore  = $40FFAE
+!rng_tiles                  = $40FFB0   ; $40FFB0-$40FFB6
+!rng_previous               = $40FFB8
 
 ; for saving certain values on room reload 
 !room_reload_storage                = $40FF40
@@ -212,7 +221,7 @@
 !assign_ability_data        = $029C71
 !assign_helper_data         = $029D2F
 !finalize_cutscene          = $00CF98
-!erase_file                 = $00ECD0
+!erase_file                 = $00EDB8
 !load_music                 = $00CF98
 !update_tileset             = $0087CB
 !update_tileset_kirby_pos   = $0085EA

@@ -7,7 +7,9 @@ struct MenuOffsets $000000
   .Title: skip 2
   .ChoiceCount: skip 2
   .UpMenu: skip 2
+  .SettingAddress: skip 2
   .TextBank: skip 1
+  .SettingBank: skip 1
 endstruct
 
 struct Choices extends MenuOffsets
@@ -21,6 +23,7 @@ endstruct
 !menu_mirror = $7FF000
 
 !cursor_sprite = $00E8
+!select_sprite = $00ED
 
 !dp_menu = $41
 !dp_scratch = $45
@@ -104,7 +107,7 @@ open_custom_menu:
   ; open main menu
   LDA #menu_main
   STA !custom_menu_pointer
-  LDA #$0000
+  LDA !custom_menu_main_cursor
   STA !custom_menu_cursor
 
   ; play sfx
@@ -162,6 +165,15 @@ custom_menu:
     ; if it's 0000, exit the menu
     BNE ++
       JMP exit_menu
+    ++
+
+    ; if it's main menu, restore cursor position
+    CMP #menu_main
+    BNE ++
+      STA !custom_menu_pointer
+      LDA !custom_menu_main_cursor
+      STA !custom_menu_cursor
+      JMP custom_menu
     ++
 
     ; set menu
@@ -253,6 +265,12 @@ update_cursor:
     LDA #$0000
   ++
   STA !custom_menu_cursor
+  +
+  LDA !custom_menu_pointer
+  CMP #menu_main
+  BNE +
+    LDA !custom_menu_cursor
+    STA !custom_menu_main_cursor
   +
   RTS
 
@@ -384,6 +402,48 @@ draw_screen:
   LDA #!cursor_sprite
   STA [!dp_scratch]
 
+  ; draw selected mark
+  ; set 24bit setting address
+  LDY.w #MenuOffsets.SettingAddress
+  LDA [!dp_menu],Y
+  CMP #$FFFF
+  BEQ +
+
+    STA !dp_scratch
+    SEP #$20
+    LDY.w #MenuOffsets.SettingBank
+    LDA [!dp_menu],Y
+    STA !dp_scratch+2
+    REP #$20
+
+    ; load setting value to A
+    LDA [!dp_scratch]
+    AND #$00FF
+    LDY.w #MenuOffsets.ChoiceCount
+    CMP [!dp_menu],Y
+    BCS ++
+      ; setting value * 128 + $0144 + menu_mirror
+      ASL A
+      ASL A
+      ASL A
+      ASL A
+      ASL A
+      ASL A
+      ASL A
+
+      CLC
+      ADC #$0144
+      ADC #!menu_mirror
+      STA !dp_scratch
+      SEP #$20
+      LDA.b #bank(!menu_mirror)
+      STA !dp_scratch+2
+      REP #$20
+
+      LDA #!select_sprite
+      STA [!dp_scratch]
+    ++
+  +
   RTL
 
 
@@ -926,13 +986,19 @@ db $03, $FE, $07, $02, $F7, $40, $00, $00
 ; End of table
 db $FF
 
-menu_header: %text("KSS Practice Hack ★ 06/02/2026","スパデラ れんしゅう　ハック    ★ ０６/０２/２０２６")
+menu_header: %text("KSS Practice Hack ★ 06/02/2026","スパデラ れんしゅう ハック    ★ ０６/０２/２０２６")
 
 option_noop:
   RTS
 
 set_menu_and_cursor:
   STA !custom_menu_pointer
+  CMP #menu_main
+  BNE +
+    LDA !custom_menu_main_cursor
+    STA !custom_menu_cursor
+    RTS
+  +
   LDA #$0000
   STA !custom_menu_cursor
   RTS
@@ -951,8 +1017,8 @@ back_one:
 
 
 menu_main:
-  dw text_main, $0009, $0000
-  db bank(text)
+  dw text_main, $0009, $0000, $FFFF
+  db bank(text), $FF
   dw text_warp, .opt1_code
   dw text_mww_abilities, .opt2_code
   dw text_color, .opt3_code
@@ -1001,8 +1067,8 @@ menu_main:
     RTS
 
 menu_warp:
-  dw text_warp, $0005, menu_main
-  db bank(text)
+  dw text_warp, $0005, menu_main, $FFFF
+  db bank(text), $FF
 ;  dw text_spring, .opt1_code
   dw text_dyna, .opt2_code
 ;  dw text_gourmet, .opt3_code
@@ -1048,13 +1114,13 @@ menu_warp:
     RTS
 
 menu_warp_spring:
-  dw text_spring, $0001, menu_warp
-  db bank(text)
+  dw text_spring, $0001, menu_warp, $FFFF
+  db bank(text), $FF
   dw text_back, back_one
 
 menu_warp_dyna:
-  dw text_dyna, $0002, menu_warp
-  db bank(text)
+  dw text_dyna, $0002, menu_warp, $FFFF
+  db bank(text), $FF
   dw text_warp_dynafight, .opt1_code
   dw text_back, back_one
   .opt1_code:
@@ -1063,13 +1129,13 @@ menu_warp_dyna:
     RTS
 
 menu_warp_gourmet:
-  dw text_gourmet, $0001, menu_warp
-  db bank(text)
+  dw text_gourmet, $0001, menu_warp, $FFFF
+  db bank(text), $FF
   dw text_back, back_one
 
 menu_warp_gco:
-  dw text_gco, $0007, menu_warp
-  db bank(text)
+  dw text_gco, $0007, menu_warp, $FFFF
+  db bank(text), $FF
   dw text_whale, .opt1_code
   dw text_crystal, .opt2_code
   dw text_windows, .opt3_code
@@ -1103,8 +1169,8 @@ menu_warp_gco:
     RTS
 
 menu_warp_romk:
-  dw text_romk, $0005, menu_warp
-  db bank(text)
+  dw text_romk, $0005, menu_warp, $FFFF
+  db bank(text), $FF
   dw text_whispy, .opt1_code
   dw text_combo, .opt2_code
   dw text_reactor, .opt3_code
@@ -1128,8 +1194,8 @@ menu_warp_romk:
     RTS
 
 menu_warp_mww:
-  dw text_mww, $0008, menu_warp
-  db bank(text)
+  dw text_mww, $0008, menu_warp, $FFFF
+  db bank(text), $FF
   dw text_ghameleo, .opt1_code
   dw text_lobster, .opt2_code
   dw text_whambam, .opt3_code
@@ -1168,8 +1234,8 @@ menu_warp_mww:
     RTS
 
 menu_mww_abilities:
-  dw text_mww_abilities, $0005, menu_main
-  db bank(text)
+  dw text_mww_abilities, $0005, menu_main, !mww_ability_route
+  db bank(text), bank(!mww_ability_route)
   dw text_mww_abilities_opt1, .setmwwability_code
   dw text_mww_abilities_opt2, .setmwwability_code
   dw text_mww_abilities_opt3, .setmwwability_code
@@ -1189,8 +1255,8 @@ menu_mww_abilities:
     RTS
 
 menu_colors:
-  dw text_color, $000B, menu_main
-  db bank(text)
+  dw text_color, $000B, menu_main, !toggle_custom_colors
+  db bank(text), bank(!toggle_custom_colors)
   dw text_colors_opt1, .setcolor_code
   dw text_colors_opt2, .setcolor_code
   dw text_colors_opt3, .setcolor_code
@@ -1216,8 +1282,8 @@ menu_colors:
     RTS
 
 menu_audio:
-  dw text_audio, $0004, menu_main
-  db bank(text)
+  dw text_audio, $0004, menu_main, !audio_setting
+  db bank(text), bank(!audio_setting)
   dw text_audio_opt1, .stereomono_code
   dw text_audio_opt2, .stereomono_code
   dw text_audio_opt3, .audiooff_code
@@ -1225,20 +1291,23 @@ menu_audio:
   .stereomono_code:
     SEP #$20
     LDA !custom_menu_cursor
+    STA !audio_setting
     JSR stereo_mono
     LDA #menu_main
     JSR set_menu_and_cursor
     RTS
   .audiooff_code:
     SEP #$20
+    LDA !custom_menu_cursor
+    STA !audio_setting
     JSR turn_on_mute
     LDA #menu_main
     JSR set_menu_and_cursor
     RTS
 
 menu_noflash:
-  dw text_noflash, $0003, menu_main
-  db bank(text)
+  dw text_noflash, $0003, menu_main, !toggle_screen_flash
+  db bank(text), bank(!toggle_screen_flash)
   dw text_on, .noflash_code
   dw text_off, .noflash_code
   dw text_back, back_one
@@ -1250,8 +1319,8 @@ menu_noflash:
     RTS
 
 menu_sa1adjustment:
-  dw text3_sa1adjustment, $000C, menu_main
-  db bank(text3)
+  dw text3_sa1adjustment, $000C, menu_main, !sa1_adjustment_menu
+  db bank(text3), bank(!sa1_adjustment_menu)
   dw text3_off, .sa1_code
   dw text3_sa1adjustment_1, .sa1_code
   dw text3_sa1adjustment_2, .sa1_code
@@ -1266,6 +1335,7 @@ menu_sa1adjustment:
   dw text3_back, back_one
   .sa1_code
     LDA !custom_menu_cursor
+    STA !sa1_adjustment_menu
     ASL
     STA !sa1_adjustment
 
@@ -1274,8 +1344,8 @@ menu_sa1adjustment:
     RTS
 
 menu_about:
-  dw text2_about_1, $000A, menu_main
-  db bank(text2)
+  dw text2_about_1, $000A, menu_main, $FFFF
+  db bank(text2), $FF
   dw text2_about_2, option_noop
   dw text2_about_3, .aero_sound
   dw text2_about_4, option_noop
@@ -1306,10 +1376,10 @@ menu_about:
   ;  RTS
 
 menu_autoboot:
-  dw text_autoboot, $0003, menu_main
-  db bank(text)
-  dw text_autoboot_off, .autoboot_code
-  dw text_autoboot_on, .autoboot_code
+  dw text_autoboot, $0003, menu_main, !autoboot_corkboard
+  db bank(text), bank(!autoboot_corkboard)
+  dw text_off, .autoboot_code
+  dw text_on, .autoboot_code
   dw text_back, back_one
   .autoboot_code:
     LDA !custom_menu_cursor
@@ -1327,57 +1397,54 @@ text:
   .on: %text("On", "オン")
 
   .about: %text("Credits", "クレジット")
-  .sa1adjustment:  %text("SA-1 Adjustment", "SA-1　ちょうせい")
+  .sa1adjustment:  %text("SA-1 Adjustment", "SA-1 ちょうせい")
 
-  .autoboot: %text("Skip Title Screen", "タイトルがめん　を　とばす")
-    ..off: %text("Off", "とばない")
-    ..on: %text("On", "とばす")
-
-  .main:     %text("Main Menu", "マイン　メンユー")
+  .autoboot: %text("Skip Title Screen", "タイトルがめんを とばす")
+  .main:     %text("Main Menu", "メインメニュー")
   .color:    %text("Kirby Color", "カービィの いろ")
-  .language: %lang_swap_text("にほんご　メニュー", "English menu")
+  .language: %lang_swap_text("にほんご メニュー", "English menu")
 
   .spring:  %text("Spring Breeze", "はるかぜと ともに")
-  .dyna:    %text("Dyna Blade", "ダィナブレィド")
-  .gourmet: %text("Gourmet Race", "グルメ レース")
-  .gco:     %text("Great Cave Offensive", "どうくつ だいさくせん")
+  .dyna:    %text("Dyna Blade", "ダイナブレイド")
+  .gourmet: %text("Gourmet Race", "グルメレース")
+  .gco:     %text("Great Cave Offensive", "どうくつだいさくせん")
   .romk:    %text("Revenge of Meta Knight", "メタナイトの ぎゃくしゅう")
   .mww:     %text("Milky Way Wishes", "ぎんがに ねがいを")
 
   .nova:    %text("Nova","ノヴァ")
   .marx:    %text("Marx","マルク")
-  .whale:   %text("Fatty Whale","ファッティ ホエール")
-  .crystal: %text("Crystal Area", "すいしょうの　はたけ")
-  .windows: %text("Battle Windows","バトル ウィンドウズ")
-  .tower:   %text("Old Tower","こだいの　とう")
-  .garden:  %text("Garden","しんぴの　らくえん")
+  .whale:   %text("Fatty Whale","ファッティホエール")
+  .crystal: %text("Crystal Area", "すいしょうの はたけ")
+  .windows: %text("Battle Windows","バトルウィンドウズ")
+  .tower:   %text("Old Tower","こだいの とう")
+  .garden:  %text("Garden","しんぴの らくえん")
   .whambam: %text("Wham Bam", "ワムバムロック")
 
   .whispy:  %text("Whispy", "ウィスピー")
-  .combo:   %text("Combo Cannon","にれん しゅほう")
+  .combo:   %text("Combo Cannon","にれんしゅほう")
   .reactor: %text("Reactor","リアクター")
   .meta:    %text("Meta Knight","メタナイト")
 
   .ghameleo: %text("Ghameleo Arm", "ガメレオアーム")
   .lobster: %text("Heavy Lobster", "ヘビーロブスター")
 
-  .warp:    %text("Warp Menu", "ワープ　メニュー")
-    ..dynafight: %text("Dyna Boss","ダィナブレィドと　たたかう")
+  .warp:    %text("Warp Menu", "ワープメニュー")
+    ..dynafight: %text("Dyna Boss","ダイナブレイド ボスせん")
 
-  .mww_abilities: %text("MWW Abilities", "ぎんが　コピーのうりょく")
-    ..opt1: %text("Use Save Data", "セーブ　とおり")
+  .mww_abilities: %text("MWW Abilities", "ぎんが コピーのうりょく")
+    ..opt1: %text("Use Save Data", "セーブデータを つかう")
     ..opt2: %text("Any%", "ANY%")
     ..opt3: %text("Any% (Plasma)", "ANY% （プラズマ）")
     ..opt4: %en_jp_text("100%")
 
-  .audio: %text("Audio Settings", "オーディオ　せってい")
+  .audio: %text("Audio Settings", "オーディオ せってい")
     ..opt1: %text("Stereo", "ステレオ")
     ..opt2: %text("Mono", "モノラル")
-    ..opt3: %text("No Music", "おんがく　なし")
+    ..opt3: %text("No Music", "おんがく なし")
 
   .colors
-    ..opt1:  %text("Default", "おまかせ　（スタンダード）")
-    ..opt2:  %text("Pink (Always)", "ピンク　（いつも）")
+    ..opt1:  %text("Default", "デフォルト")
+    ..opt2:  %text("Pink (Always)", "ピンク （つねに）")
     ..opt3:  %text("Red", "レッド")
     ..opt4:  %text("Yellow", "イエロー")
     ..opt5:  %text("Light blue", "ソーダ")
@@ -1387,7 +1454,7 @@ text:
     ..opt9:  %text("Brown", "チョコレート")
     ..opta:  %text("Chalk", "モノトーン")
   
-  .noflash: %text("Boss Screen Flashing", "ボスを　たおすときの　てんめつ")
+  .noflash: %text("Boss Screen Flashing", "ボスを たおすときの てんめつ")
 
 org $02FC30
 
@@ -1412,7 +1479,7 @@ text3:
   .back: %text("Back", "もどる")
   .off: %text("Off", "オフ")
 
-  .sa1adjustment: %text("SA-1 Adjustment", "SA-1　ちょうせい")
+  .sa1adjustment: %text("SA-1 Adjustment", "SA-1 ちょうせい")
   ..1: %en_jp_text("+$0BC0")
   ..2: %en_jp_text("+$0E10")
   ..3: %en_jp_text("+$1060")

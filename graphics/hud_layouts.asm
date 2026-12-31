@@ -12,6 +12,20 @@
 check bankcross off
 
 ; All below are HUD changes to fix RNG display having flipped tiles
+; Spring Breeze HUD overrides (Boss HUD does not require edits)
+ORG $57F0E3
+    incbin "graphics/bin/hud/spring_helper.bin"
+
+; GCO HUD overrides
+ORG $5590F3
+    incbin "graphics/bin/hud/gco_default.bin"
+ORG $55BDC0
+    incbin "graphics/bin/hud/gco_helper.bin"
+ORG $5593C3
+    incbin "graphics/bin/hud/gco_boss.bin"
+ORG $55BF04
+    incbin "graphics/bin/hud/gco_helper_boss.bin"
+
 ; RoMK HUD overrides (Boss HUD does not require edits)
 ORG $56B494
     incbin "graphics/bin/hud/romk_default.bin"

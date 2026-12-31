@@ -11,6 +11,15 @@ init:
   LDA #$0000
   STA !custom_menu_enabled
   STA !is_warping
+  STA !sa1_stack_pointer_restore
+
+  ; set main menu cursor to zero if it is an invalid range
+  LDA !custom_menu_main_cursor
+  CMP #$0009
+  BCC +
+  LDA #$0000
+  STA !custom_menu_main_cursor
+  +
 
   ; set custom colors to zero if they are in an invalid range
   LDA !toggle_custom_colors
@@ -21,21 +30,47 @@ init:
   +
 
   ; set mww ability route to zero if it is in an invalid range
-  SEP #$20
+  SEP #$30
   LDA !mww_ability_route
   CMP #$04
   BCC +
   STZ !mww_ability_route
   + 
-  REP #$20
+
+  ; set audio setting for menu display (0=stereo, 1=mono, 2=no music)
+  LDA #$02
+  LDX !mute_toggle
+  CPX #$01
+  BEQ +
+    DEC A
+    LDX !stereo_mono_savedata
+    CPX #$01
+    BEQ ++
+      DEC A
+    ++
+  +
+  STA !audio_setting
+  REP #$30
+
+  ; set screen flash to zero if it is in an invalid range (for menu display)
+  LDA !toggle_screen_flash
+  CMP #$0002
+  BCC +
+  LDA #$0000
+  STA !toggle_screen_flash
+  +
 
   ; set sa-1 adjustment to zero if it is in an invalid range
   LDA !sa1_adjustment
   CMP #$0013
   BCC +
   LDA #$0000
-  STA !sa1_adjustment
   +
+  AND #$FFFE
+  STA !sa1_adjustment
+  ; halve it for menu display
+  LSR A
+  STA !sa1_adjustment_menu
 
   ; decide whether to boot into original title screen or corkboard
   LDA !autoboot_corkboard
@@ -49,8 +84,11 @@ init:
   STA !game_mode
 
   ; load in file 1 save data if we're autobooting to corkboard
+  LDA !autoboot_corkboard
   BEQ .skip_save_load
-  LDX #$00
+  REP #$20
+  LDA #$BDDD
+  STA !RNG
   LDY #$00
   JSL $00EBE8
 

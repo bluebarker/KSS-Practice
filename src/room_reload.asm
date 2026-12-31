@@ -16,6 +16,7 @@ room_reload_code:        ;custom code start
 
 room_reload_return_to_main_routine:
     STZ !is_reloading_room
+    STZ $36EC           ; address used for tracking if on the ground. needs to be cleared or Rider Jump behavior will change
     REP #$30
     LDX #$0008          ; run code that was replaced by JSR instruction
     LDA #$0100          

@@ -31,11 +31,11 @@ ORG $15BCC2
 pullpc
 
 mute_toggle:
-    TAX             ; store accumulator so it can be used again when leaving routine
+    PHA             ; store accumulator so it can be used again when leaving routine
     LDA !corkboard_cursor
     CMP #$0A        ; if not highlighting Stereo Mono button, do not run this
     BEQ +
-    TXA
+    PLA
     STA !stereo_mono
     RTS
     +
@@ -47,13 +47,14 @@ change_audio_output:
     CMP #$01                ; if on mono
     BEQ .turn_on_mute
     INC !stereo_mono        ; if on stereo, change it to mono
-    TXA
-    RTS
+    LDY #$0001
+    BRA .end
     
     .turn_on_mute
         LDA #$01
         STA !mute_toggle
         STZ !volume
+        LDY #$0002
         BRA .finalize_apuio
 
     .turn_off_mute
@@ -61,11 +62,17 @@ change_audio_output:
         LDA #$FF 
         STA !volume 
         STZ !stereo_mono    ; switch to stereo
+        LDY #$0000
 
     .finalize_apuio
         LDA !current_music
-        JSL !load_music
-        TXA
+        JSL !load_music     ; A becomes 16bit, X becomes 0
+        SEP #$20
+    
+    .end:
+        TYA
+        STA !audio_setting  ; set value for menu display
+        PLA
         RTS
 
 ; Run for every time volume is adjusted
